@@ -1,0 +1,15 @@
+[Unit]
+Description=Polestar order dashboard on loopback
+After=network.target
+
+[Service]
+Type=simple
+User=polestar-bot
+Group=polestar-bot
+ExecStart=/usr/local/bin/polestar-bot --web
+Restart=on-failure
+RestartSec=15s
+ReadWritePaths=/var/lib/polestar-bot
+
+[Install]
+WantedBy=multi-user.target

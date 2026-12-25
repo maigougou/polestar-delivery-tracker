@@ -1,0 +1,16 @@
+[Unit]
+Description=Listen for Polestar Telegram commands
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=polestar-bot
+Group=polestar-bot
+ExecStart=/usr/local/bin/polestar-bot --listen
+Restart=on-failure
+RestartSec=30s
+ReadWritePaths=/var/lib/polestar-bot
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+**
+!Dockerfile
+!polestar_bot/
+polestar_bot/*
+!polestar_bot/*.py
+!polestar_bot/static/
+polestar_bot/static/*
+!polestar_bot/static/index.html
+!polestar_bot/static/style.css
+!polestar_bot/static/app.js
+!polestar_bot/static/car.png
+**/.*

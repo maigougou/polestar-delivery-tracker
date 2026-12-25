@@ -1,0 +1,12 @@
+[Unit]
+Description=Check Polestar order and notify on changes
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=polestar-bot
+Group=polestar-bot
+ExecStart=/usr/local/bin/polestar-bot --check
+TimeoutStartSec=50min
+ReadWritePaths=/var/lib/polestar-bot

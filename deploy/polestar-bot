@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+umask 077
+if (( EUID == 0 )); then
+    exec runuser -u polestar-bot -- /usr/local/bin/polestar-bot "$@"
+fi
+if [[ $(id -un) != polestar-bot ]]; then
+    echo "Use sudo polestar-bot to run as the dedicated service user." >&2
+    exit 1
+fi
+cd /opt/polestar-bot
+exec /usr/bin/python3 -E -s -B -X utf8 -m polestar_bot "$@"

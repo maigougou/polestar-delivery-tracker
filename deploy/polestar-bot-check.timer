@@ -1,0 +1,12 @@
+[Unit]
+Description=Check Polestar order hourly with up to five minutes of jitter
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=300
+AccuracySec=1us
+Persistent=true
+Unit=polestar-bot-check.service
+
+[Install]
+WantedBy=timers.target

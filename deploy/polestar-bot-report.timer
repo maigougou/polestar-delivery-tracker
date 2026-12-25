@@ -1,0 +1,11 @@
+[Unit]
+Description=Send the daily Polestar order report
+
+[Timer]
+OnCalendar=*-*-* 08:00:00 America/Toronto
+AccuracySec=1us
+Persistent=true
+Unit=polestar-bot-report.service
+
+[Install]
+WantedBy=timers.target

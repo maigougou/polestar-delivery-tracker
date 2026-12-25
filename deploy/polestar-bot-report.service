@@ -1,0 +1,12 @@
+[Unit]
+Description=Send Polestar order summary to Telegram
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=polestar-bot
+Group=polestar-bot
+ExecStart=/usr/local/bin/polestar-bot --scheduled-report
+TimeoutStartSec=50min
+ReadWritePaths=/var/lib/polestar-bot

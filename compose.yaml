@@ -1,0 +1,59 @@
+x-common: &common
+  build: .
+  user: "10001:10001"
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options:
+      max-size: "5m"
+      max-file: "3"
+
+services:
+  init:
+    <<: *common
+    profiles: ["setup"]
+    entrypoint: ["python", "-B", "-m", "polestar_bot.bootstrap"]
+    network_mode: none
+    environment:
+      BIND_IP: "${BIND_IP:-127.0.0.1}"
+    volumes:
+      - config:/etc/polestar-bot
+  tracker:
+    <<: *common
+    command: ["--setup"]
+    restart: unless-stopped
+    volumes:
+      - config:/etc/polestar-bot:ro
+      - data:/var/lib/polestar-bot
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${HTTPS_PORT:-8789}:8789"
+    environment:
+      BIND_IP: "${BIND_IP:-127.0.0.1}"
+      POLESTAR_HTTPS_PORT: "${HTTPS_PORT:-8789}"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - >-
+          import http.client,ssl,sys;
+          conn=http.client.HTTPSConnection('127.0.0.1',8789,timeout=3,context=ssl.create_default_context(cafile='/etc/polestar-bot/web.crt'));
+          conn.request('GET','/');
+          sys.exit(conn.getresponse().status != 401)
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+  demo:
+    <<: *common
+    profiles: ["demo"]
+    command: ["--demo", "--lan"]
+    ports:
+      - "127.0.0.1:8788:8787"
+
+volumes:
+  config:
+  data:

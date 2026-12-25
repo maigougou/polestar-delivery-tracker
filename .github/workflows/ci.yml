@@ -1,0 +1,68 @@
+name: Test delivery tracker
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        python: ["3.10", "3.12", "3.14"]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Exercise synthetic orders and local services
+        run: python -B -m unittest discover
+      - name: Check browser and installation scripts
+        run: |
+          node --check polestar_bot/static/app.js
+          for script in ./*.sh deploy/polestar-bot
+          do
+            bash -n "$script"
+          done
+      - name: Verify the downloadable checker is current and self-contained
+        run: |
+          python -B tools/build_checker.py
+          git diff --exit-code -- standalone/polestar-check.py
+          python -I -B standalone/polestar-check.py --demo --json
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      COMPOSE_PROJECT_NAME: tracker-ci
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Validate and build
+        run: |
+          docker compose --profile setup config --quiet
+          docker compose build init tracker
+      - name: Set up an isolated volume with synthetic identifiers
+        run: |
+          docker compose run --rm -T --entrypoint python init -B - <<'PY'
+          import secrets
+          from unittest.mock import patch
+          from polestar_bot.bootstrap import main
+          args = ["00000000-0000-4000-8000-000000000001", "00000000", "UTC"]
+          with patch("builtins.input", side_effect=args), patch("getpass.getpass", return_value=secrets.token_urlsafe(32)):
+              raise SystemExit(main())
+          PY
+      - name: Verify health and protection before any sign-in
+        run: |
+          docker compose up -d --wait --wait-timeout 120 tracker
+          docker compose cp tracker:/etc/polestar-bot/web.crt "$RUNNER_TEMP/web.crt"
+          for path in / /api/order /api/responses
+          do
+            status=$(curl --cacert "$RUNNER_TEMP/web.crt" -sS -o /dev/null -w '%{http_code}' "https://127.0.0.1:8789$path")
+            test "$status" = 401
+          done
+      - name: Remove CI resources
+        if: always()
+        run: docker compose --profile setup down --volumes

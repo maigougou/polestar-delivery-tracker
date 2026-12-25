@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <title>Polestar Delivery Tracker</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="brand" href="#overview" aria-label="Delivery tracker home">
+    <svg viewBox="0 0 44 44" aria-hidden="true"><path d="M1 22 17.5 17.5 22 1 22 22Z M43 22 26.5 26.5 22 43 22 22Z"/><path fill="#75787a" d="M22 1 26.5 17.5 43 22 22 22Z M1 22 17.5 26.5 22 43 22 22Z"/></svg>
+    Delivery tracker
+  </a>
+  <nav aria-label="Main navigation">
+    <a href="#overview" id="overview-link">Overview</a>
+    <a href="#changes">Changes</a>
+    <a href="#state">Status</a>
+    <a href="#data" hidden>API data</a>
+    <a href="#settings">Notifications</a>
+    <a href="#account" id="account-link" hidden>Account</a>
+  </nav>
+  <div class="controls">
+    <span id="demo" hidden>Demo</span>
+    <span id="nas-mode" hidden>Self-hosted</span>
+    <button id="health" title="View monitoring details">Connecting</button>
+    <button id="reload" aria-label="Refresh saved data" title="Refresh saved data"></button>
+  </div>
+</div></header>
+<main class="wrap">
+  <div id="alert" role="alert" hidden></div>
+  <div id="account-message" role="status" hidden></div>
+  <div id="page"><p class="empty">Loading order…</p></div>
+</main>
+<footer class="wrap" id="updated-bar"><span id="updated"></span><span id="timing"></span></footer>
+<template id="responses-template">
+  <section id="responses-page" aria-labelledby="responses-title">
+    <div class="section-head">
+      <div>
+        <h1 id="responses-title">API data</h1>
+        <p class="sub">These saved Polestar responses contain personal and financial information. Keep your screen private.</p>
+      </div>
+      <button id="responses-refresh" class="account-btn" type="button">Refresh</button>
+    </div>
+    <p id="responses-status" class="panel empty" role="status">Loading API data…</p>
+    <p id="responses-warning" class="settings-notice" role="status" hidden></p>
+    <dl id="responses-summary" class="panel" aria-label="Delivery and payment summary" hidden></dl>
+    <div id="responses-panel" class="panel" hidden>
+      <div id="responses-sources" role="group" aria-label="Choose a data source"></div>
+      <div class="response-toolbar">
+        <div>
+          <h2 id="response-name"></h2>
+          <p id="response-time" class="sub"></p>
+        </div>
+        <div class="actions">
+          <input type="search" id="response-search" placeholder="Search fields, paths or values" aria-label="Search fields, paths or values in this response"
+                 spellcheck="false" autocapitalize="off" autocomplete="off">
+          <div class="response-modes" role="group" aria-label="Display mode">
+            <button id="response-fields" type="button" aria-pressed="true">Fields</button>
+            <button id="response-json" type="button" aria-pressed="false">JSON</button>
+          </div>
+        </div>
+      </div>
+      <p id="response-error" class="settings-notice" role="status" hidden></p>
+      <p id="response-count" class="sub" role="status"></p>
+      <dl id="response-values" aria-labelledby="response-name"></dl>
+      <pre id="response-raw" tabindex="0" aria-label="Full JSON response" hidden></pre>
+    </div>
+  </section>
+</template>
+<template id="settings-template">
+  <div class="section-head">
+    <h1>Notifications</h1>
+  </div>
+  <p id="settings-notice" class="settings-notice" hidden></p>
+  <form id="push-form" method="post" autocomplete="off">
+    <fieldset id="prefs">
+      <div class="grid">
+        <section class="panel">
+          <div class="title">
+            <h2>
+              <svg class="telegram-logo" viewBox="0 0 32 32" aria-hidden="true">
+                <circle cx="16" cy="16" r="16" fill="#289bd7"/>
+                <path fill="white" d="M6.8 15.2 24 8.5q1.4-.5 1.1 1.2L22.3 23q-.3 1.5-1.8.7l-6-4.5q-.9-.7.1-1.6l6.3-6q.5-.7-.3-.3l-8.6 6q-.8.6-2 .2l-3.4-1.1q-1.3-.5.2-1.2Z"/>
+              </svg>
+              Telegram
+            </h2>
+            <span id="tg-state"></span>
+          </div>
+          <label for="tg-token" class="field-label">Bot token</label>
+          <input id="tg-token" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" aria-describedby="token-hint">
+          <p class="sub" id="token-hint"></p>
+          <label for="tg-chat" class="field-label">Chat ID</label>
+          <div class="chat-row">
+            <input id="tg-chat" type="text" inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="Enter a numeric ID" aria-describedby="chat-hint">
+            <button id="pair" class="outline" type="button">Pair private chat</button>
+          </div>
+          <p class="sub" id="chat-hint">Use your own private chat. Send a test message and make sure you receive it before saving.</p>
+          <div id="pairing" hidden>
+            <p id="pair-instructions"></p>
+            <div class="pair-code"><code id="pair-code"></code><button id="copy-code" class="link" type="button">Copy code</button></div>
+          </div>
+          <button type="button" id="test-push" class="outline">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 3 3 10l7.5 3.5L14 21ZM10.5 13.5 21 3"/>
+            </svg>
+            <span>Send test message</span>
+          </button>
+          <p class="settings-result" role="status" id="tg-result"></p>
+        </section>
+        <section class="panel">
+          <div class="title"><h2>Preferences</h2></div>
+          <label class="switch-row">
+            <span>Change alerts<small>Get alerts when your order status, delivery date or other details change.</small></span>
+            <input type="checkbox" role="switch" aria-label="Change alerts" id="changes-on">
+          </label>
+          <label class="switch-row">
+            <span>Daily summary<small>Get a daily update on your order and tasks, even when nothing changes.</small></span>
+            <input type="checkbox" role="switch" aria-label="Daily summary" id="daily-on">
+          </label>
+          <label class="time-row">
+            <span>Send at<small id="timezone"></small></span>
+            <input type="time" id="daily-time" aria-label="Send at" required>
+          </label>
+          <p class="sub" id="time-hint" hidden>The systemd timer sets the delivery time. Re-enable it after changing the schedule.</p>
+          <p class="sub settings-remark">Turning off notifications keeps order checks and change history active. Sign-in and API errors still trigger alerts.</p>
+        </section>
+      </div>
+      <div class="settings-actions">
+        <p class="settings-result" role="status" id="save-result"></p>
+        <button type="button" id="reset-settings" class="outline">Reset</button>
+        <button type="submit" id="save-settings" class="primary">Save settings</button>
+      </div>
+    </fieldset>
+  </form>
+</template>
+<dialog id="detail" aria-labelledby="dialog-title">
+  <div class="title"><h2 id="dialog-title"></h2><button id="close" aria-label="Close"></button></div>
+  <div id="dialog-content"></div>
+</dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>
