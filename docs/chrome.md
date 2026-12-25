@@ -1,33 +1,54 @@
-# Find your Polestar order ID and check delivery in Chrome
+# Check your Polestar delivery in Chrome
 
-You can read your own order in desktop Chrome without installing the tracker. The steps below use the Canadian order page. Other markets and order stages may show different details.
+Use your local Polestar website. If you already have the order open, [search the Network responses](#quick-check-in-network). To see a summary when you open an order, start the Console script first. Both options use the signed-in browser session.
 
-**Keep the Network panel private.** It can show your sign-in session, contact details and financial information. You can leave **Headers** closed. Never share cookies, authorization tokens, screenshots, full responses, copied requests or HAR files. The tracker only needs two order identifiers from this page.
+## Console summary
 
-## Find both order identifiers
+1. Sign in to Polestar, then review [polestar-console.js](../standalone/polestar-console.js). Run it only if you understand and trust the complete file. It watches future order responses locally for up to two minutes. It makes no requests of its own and needs no tokens.
+2. On the signed-in Polestar page, check that the address uses HTTPS on `polestar.com` or one of its subdomains. Press **Ctrl+Shift+I** (Windows or Linux) or **⌘+Option+I** (Mac) and open **Console**. Copy the reviewed file contents into the Console and press Enter. Then open the order within the same page or use a page control that fetches fresh order details.
+3. Watch for the summary printed with `console.table`. A partial result can appear before the main order response. Check the latest table for updates. To stop early, run `polestarDeliveryStop()`. Reloading the page also removes the watcher.
 
-1. Sign in to Polestar and open the order you want to track. If you need help locating it, see [Polestar’s Canadian order FAQ](https://www.polestar.com/en-ca/support/faq/orders/).
-2. Right-click the page and select **Inspect**. Open **Network**, select **Fetch/XHR**, then reload the order page. Leave DevTools open while the page loads.
-3. Type `order2delivery` in the **Filter** box. Select a request and open **Payload**. Look for `operationName` set to `GetOrderModel`. If there are several requests, check each payload until you find this one.
-4. Expand `variables` → `request` → `id`. This is the **order UUID** (`ORDER_ID`). Copy only the value, including its hyphens. A UUID has five groups of characters in the pattern `8-4-4-4-12`.
-5. In the same request, open **Preview** and expand `data` → `order` → `orderNumber`. This is your **order number** (`ORDER_NUMBER`). Copy only the digits. Check that they match the order shown on the page.
+The watcher cannot read earlier responses. If Chrome blocks pasting, the order is cached, or opening it reloads the page or navigates to another document, use the [Network check](#quick-check-in-network).
 
-Use both values in the tracker setup. The [one-time checker](../standalone/polestar-check.py) also accepts the UUID alone if the order number is unavailable. A VIN identifies a vehicle and cannot replace either order identifier.
+## Quick check in Network
 
-## Read the delivery information yourself
+Sign in to your local Polestar website in desktop Chrome and open your own order. You can check delivery without installing software, running code or finding your order ID. The fields available depend on your market and order stage.
 
-Stay in **Network** and replace the filter text for each row. Open **Preview** to expand the response, or use **Response** to search for an individual field.
+1. Open DevTools with **Ctrl+Shift+I** (Windows or Linux) or **⌘+Option+I** (Mac). Select **Network** and leave **All** selected.
+2. Reload the order page with **Ctrl+R** (Windows or Linux) or **⌘+R** (Mac). Wait for the order details to load.
+3. Click the **Search** magnifying glass in the Network toolbar to search across recorded requests. Leave **Filter** empty. In the search pane, enable **Regular expression** (`.*`), paste this single line and press Enter.
 
-| Filter | Where to look | What it tells you |
-| --- | --- | --- |
-| `order2delivery` | In the `GetOrderModel` response, expand `data.order`. Look for `dealerInformation.name`, `state.hasCarArrivedAtDealer` and `state.hasCarDelivered`. | The dealer assigned to the order, whether the car has reached the dealer and whether handover is complete. |
-| `financeinformation` | Find `handoverInformation.handoverDate` and `handoverInformation.initialDateText`. | The estimated delivery date and the original estimate. Read the calendar date before the `T` in a timestamp. The time portion does not set a pickup time. |
-| `delivery-date` | Find `currentCommunicatedDeliveryTime`. | The current delivery window, which may be a month or part of a month. |
+```text
+"(vehicleDepartedToFinalDeliveryPoint|hasCarArrivedAtDealer|hasCarDelivered|handoverDate|currentCommunicatedDeliveryTime|initialDateText|customerEarliestPossibleHandoverDate|hasAcceptedHandover|acceptedHandover|suggestedHandoverTimes)"\s*:
+```
 
-The last two responses may put these fields inside `data`. If you have several orders, check that the `financeinformation` request belongs to the same UUID and that the `delivery-date` request uses the same order number.
+4. Open a match and read the value in **Response** or expand it in **Preview**. A GraphQL **Payload** lists the fields the page requested. Only the returned values show your order’s status.
 
-**To check progress**, return to `data.order` in `GetOrderModel`. A value of `true` for `delivery.vehicleDepartedToFinalDeliveryPoint` means the car has left for the final delivery location. Look for `state.hasCarArrivedAtDealer` to turn `true` for arrival.
+For a single field, turn off `.*` and search for `hasCarArrivedAtDealer` or `handoverDate`. If nothing matches, keep Network open and reopen the order details. See [Chrome’s Network search instructions](https://developer.chrome.com/docs/devtools/network/reference/#search).
 
-**To check an appointment**, look in the same order for `state.hasAcceptedHandover`. If it is `true`, expand `acceptedHandover` and read `startTime`, `endTime` and `timeZone`. The earliest possible day in `delivery.customerEarliestPossibleHandoverDate` and the suggestions in `handoverBooking.suggestedHandoverTimes` are separate from a confirmed appointment.
+**Keep DevTools private.** Responses can contain contact and financial details. Leave **Headers** closed. Never share cookies, tokens, screenshots, copied requests, full responses or HAR files.
 
-**If information is missing**, treat an empty or absent value as unknown. A dealer name alone does not establish that the vehicle has arrived. Clear the filter, reload the signed-in order page with Network open and try again. For help with the controls, see the [Chrome DevTools Network reference](https://developer.chrome.com/docs/devtools/network/reference/).
+## Read the delivery fields
+
+The order response often appears under `order2delivery` → `data.order`. Dates may also come from separate `financeinformation` and `delivery-date` responses, sometimes inside `data`. If you have multiple orders, check that each result belongs to the same order.
+
+| Question | What to check |
+| --- | --- |
+| Is the car in transit? | `delivery.vehicleDepartedToFinalDeliveryPoint` set to `true` records departure for the final delivery location. If dealer arrival is still `false`, the car may be in transit. These flags do not show its live location. |
+| Has it reached the dealer? | `state.hasCarArrivedAtDealer` set to `true` confirms recorded arrival. `dealerInformation.name` identifies the destination. |
+| Is delivery complete? | `state.hasCarDelivered` set to `true` records completed delivery. |
+| What is the estimated day? | In `handoverInformation.handoverDate`, read the calendar date before the `T`. The time portion does not schedule pickup. |
+| Is there only a window? | `currentCommunicatedDeliveryTime` gives the current window. `handoverInformation.initialDateText` may show the original estimate. An internal marker starting with `POMS:` gives no date. Check the other fields for an estimate. |
+| Is there a confirmed appointment? | Look for `state.hasAcceptedHandover` set to `true` and read `acceptedHandover.startTime`, `endTime` and `timeZone`. The earliest possible day in `delivery.customerEarliestPossibleHandoverDate` and proposed slots in `handoverBooking.suggestedHandoverTimes` do not confirm a booking. |
+
+A missing, empty or `null` value means **unknown**. An explicit `false` means the order reports that the milestone has yet to occur.
+
+## Find your order UUID and number
+
+Only the [Python checker](../standalone/polestar-check.py) and [hosted tracker](deployment.md) need order identifiers. The browser checks above work independently.
+
+1. In **Network**, use **Filter** to narrow the list to `order2delivery`. Select the request whose **Payload** has `operationName` set to `GetOrderModel`.
+2. Expand `variables` → `request` → `id` in **Payload**. Copy just the UUID, including its hyphens, for `ORDER_ID`.
+3. In **Preview**, expand `data` → `order` → `orderNumber`. Copy only the digits for `ORDER_NUMBER`. Check them against the number on the order page.
+
+The Python checker accepts a UUID alone. The dashboard setup uses both values. A VIN cannot replace either identifier.

@@ -22,6 +22,7 @@ jobs:
       - name: Check browser and installation scripts
         run: |
           node --check polestar_bot/static/app.js
+          node --test tests/console.test.js
           for script in ./*.sh deploy/polestar-bot
           do
             bash -n "$script"

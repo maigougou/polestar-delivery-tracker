@@ -1,8 +1,18 @@
 # From a Polestar order to a delivery alert
 
-The checker reads one order under your own Polestar ID. It sends read requests and sign-in requests. It has no operation for changing an order, accepting a time slot or making a payment. You can [inspect the same fields in Chrome](chrome.md) without running the client.
+[Check your order in Chrome](chrome.md) using the session you already have, or sign in with the Python client. Both options are read-only. Neither can change your order, accept a time slot or make a payment.
 
-## One check, step by step
+## Browser checks across markets
+
+Start at the [Polestar website](https://www.polestar.com/) for your market. [Network search](chrome.md#quick-check-in-network) works on responses recorded by DevTools and looks for JSON field names whatever the request path. It is the simplest way to inspect an order that opens in another tab or reloads the page.
+
+The [Console script](../standalone/polestar-console.js) temporarily wraps the page’s Fetch and XMLHttpRequest functions. It lets the website make its own requests and reads matching successful JSON responses on HTTPS Polestar domains. Paths are matched by their order route, independent of region prefix or locale suffix. No cookie, token, additional request or browser storage is needed by the script.
+
+The script matches the finance date by order UUID and the delivery window by order number. If the order lacks a UUID, the script can match a finance response carrying the same numeric order number. While waiting for that link it shows separate partial results. The latest table omits identifiers, raw responses, VIN and prices. For multiple orders, open one at a time and confirm the values in Network.
+
+The watcher only sees new responses through those page functions. It can miss cached data, a different page, a request made through a previously saved function, or a different API shape. Stop it with `polestarDeliveryStop()` or reload the page. It automatically stops after two minutes.
+
+## How the Python client checks an order
 
 1. **Find the current order query.** [The API client](../polestar_bot/api.py) reads the English Canadian order page and its main JavaScript file as text. It extracts the named `GetOrderModel` query and the GraphQL fragments it references. It does not execute downloaded JavaScript. A monitor can fall back to its last valid query if discovery fails. The single-file checker has no cache.
 2. **Sign in.** [The sign-in client](../polestar_bot/auth.py) uses the website’s authorization code flow with PKCE. It creates a random verifier and state, checks sign-in destinations against the expected HTTPS origins, and submits the password to `auth.polestar.com`. It checks the callback state before exchanging the code for tokens. The callback is processed locally. No browser extension, inbound callback server or copied browser token is needed.
@@ -12,7 +22,7 @@ The checker reads one order under your own Polestar ID. It sends read requests a
 
 ## Requests and identifiers
 
-All three order requests use `https://pc-api.polestar.com/eu-north-1/`. Paths below are relative to that base. These are website implementation details and can change across markets or releases.
+The Python client currently sends order requests to `https://pc-api.polestar.com/eu-north-1/`. Paths below are relative to that base. These are website implementation details and can change across markets or releases.
 
 | Method | Path | What to read |
 | --- | --- | --- |

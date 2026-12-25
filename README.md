@@ -1,16 +1,53 @@
 # Polestar Delivery Tracker
 
-Check **when your car is expected** and **whether it has reached the dealer**. Run one Python file whenever you want an update, or host a private dashboard that checks hourly and sends optional Telegram alerts.
-
-Unofficial project for the English Canadian Polestar order page. Use only with an order linked to your own Polestar ID. Polestar can change its sign-in flow and internal APIs at any time.
+**When is my car expected? Has it arrived at the dealer?** Check in Chrome while signed in to your local Polestar website. For regular updates, use the Python checker or host a private dashboard with Telegram alerts.
 
 | I want to… | Start here | What I need |
 | --- | --- | --- |
+| Check in my browser | [Console summary](#check-in-chrome) · [Network search](#already-on-the-order-page) | A signed-in Chrome tab |
 | Check once in a terminal | [Single Python file](standalone/polestar-check.py) | Python 3.10+ and my order UUID |
-| Inspect the order myself | [Chrome walkthrough](docs/chrome.md) | A signed-in browser |
 | Watch for changes | [Docker Compose](#run-the-dashboard) · [Unraid](docs/deployment.md#unraid) · [Linux](docs/deployment.md#native-systemd) | An always-on host, UUID and numeric order number |
 
-## Check once without deploying anything
+## Check in Chrome
+
+No installation, API key, order ID or second sign-in required. Use only your own order. Start on the Polestar site for your market. Field names and available details may vary by website and order stage.
+
+### See a summary in Console
+
+1. Sign in to your local [Polestar website](https://www.polestar.com/). Stay on the page where you can open your order.
+2. Open [polestar-console.js](standalone/polestar-console.js) in a separate tab and read it first. Only run code you understand and trust.
+3. Back on Polestar, open DevTools with **Ctrl+Shift+I** on Windows or Linux, or **⌘+Option+I** on Mac. Select **Console**, paste the reviewed script and press Enter.
+4. Open your order **in the same page** or use a control that loads fresh order details. Read the latest table as responses arrive.
+
+| Example output | Value |
+| --- | --- |
+| Estimated delivery | 2030-03-25 |
+| Delivery window | Late in March |
+| Departed for final delivery | Yes |
+| Arrived at dealer | No |
+| Delivered | No |
+| Appointment accepted | Unknown |
+
+The script watches new order responses on `polestar.com` for two minutes. It makes no extra requests and saves nothing. Run `polestarDeliveryStop()` to stop early. A full page reload removes it. If Chrome blocks pasting, use Network below.
+
+### Already on the order page
+
+Use [Network search](docs/chrome.md#quick-check-in-network) if the page has already loaded, opens a new tab, or you prefer to run no code.
+
+1. Open **DevTools → Network** and reload your order. Wait for the page to finish loading.
+2. Click the **Search** magnifying glass in Network, enable regular expressions (`.*`) and search for this line.
+
+~~~text
+"(handoverDate|hasCarArrivedAtDealer|currentCommunicatedDeliveryTime|vehicleDepartedToFinalDeliveryPoint)"\s*:
+~~~
+
+3. Open a **Response** match. A `true` value for `hasCarArrivedAtDealer` confirms recorded arrival. Read the date before the `T` in `handoverDate`. An estimate alone does not confirm pickup. Missing values mean **unknown**.
+
+[Full Chrome walkthrough](docs/chrome.md) · [What each field means](docs/chrome.md#read-the-delivery-fields) · [Find your order UUID](docs/chrome.md#find-your-order-uuid-and-number)
+
+**Market coverage.** Network search uses field names, so it also works when endpoint URLs differ. The Console script matches the three order routes below on `polestar.com` and its subdomains without a fixed country or language. The Python checker and dashboard still use the English Canadian page for query discovery and the current Polestar API host. Other market configurations have not been verified. This is an unofficial project.
+
+## Check once with Python
 
 1. Open [polestar-check.py](standalone/polestar-check.py) on GitHub and select **Download raw file**. Keep the filename `polestar-check.py`. This file uses only the Python standard library.
 2. Open a terminal in the download folder. Try the offline example first, then run a live check.
@@ -75,7 +112,7 @@ From the extracted project folder, run `python3 -m polestar_bot --demo` on Linux
 
 ## How it works
 
-The client signs in with Polestar ID and reads the same order data used by the website. It combines three responses, each answering a different question.
+Chrome uses your existing website session. The Python client signs in with Polestar ID. Both methods look for three responses, each answering a different question.
 
 | Question | Request | Field |
 | --- | --- | --- |
@@ -97,9 +134,10 @@ The monitor compares each successful check with the previous snapshot. It sends 
 
 ## Development
 
-Run from the repository root on Linux with Python 3.10+, time zone data and OpenSSL. Tests use synthetic fixtures and loopback services. No live credentials are needed.
+Run from the repository root on Linux with Python 3.10+, time zone data and OpenSSL. Use Node.js 20+ for the browser script tests. Tests use synthetic fixtures and loopback services. No live credentials are needed.
 
 ~~~bash
+node --test tests/console.test.js
 python3 -B -m unittest discover
 python3 -B tools/build_checker.py
 git diff --exit-code -- standalone/polestar-check.py
